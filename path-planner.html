@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FTC Odometry Path Planner</title>
+<style>
+  :root {
+    --bg: #0e1117;
+    --panel: #161b24;
+    --panel2: #1b222e;
+    --line: #2a3444;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #4ea1ff;
+    --green: #3ddc97;
+    --amber: #ffb454;
+    --red: #ff6b6b;
+    --purple: #b98cff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body { font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 18px 18px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: .3px; }
+  h1 span { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+  .row { display: flex; gap: 16px; align-items: flex-start; }
+  .field-card { flex: 1 1 auto; min-width: 360px; display: flex; flex-direction: column; align-items: center; }
+  .side { width: 390px; flex: 0 0 390px; display: flex; flex-direction: column; gap: 14px; }
+  @media (max-width: 1080px) {
+    .row { flex-wrap: wrap; }
+    .side { width: 100%; flex-basis: 100%; }
+  }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .card:last-child { margin-bottom: 0; }
+  canvas { display: block; border-radius: 10px; cursor: crosshair; touch-action: none; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; text-align: center; line-height: 1.6; }
+  .hint b { color: var(--text); font-weight: 600; }
+  label.f { display: block; margin-bottom: 10px; }
+  label.f > span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  input, select {
+    background: #0f141c; color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 8px; font: inherit; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: #222c3b; border-color: #3a4a61; }
+  .btn.primary { background: #1d3d63; border-color: #2d5f97; }
+  .btn.primary:hover { background: #24507f; }
+  .btn.danger:hover { background: #3a2027; border-color: #6b2c34; color: #ffb3b3; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stat { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #222c3b; }
+  .stat:last-child { border-bottom: 0; }
+  .stat .k { color: var(--muted); }
+  .stat .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; color: var(--muted); font-weight: 600; padding: 7px 6px;
+    border-bottom: 1px solid var(--line); white-space: nowrap; font-size: 12px;
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+  td { padding: 4px 6px; border-bottom: 1px solid #1d2531; vertical-align: middle; }
+  tr.sel td { background: #16283d; }
+  tr:hover td { background: #182130; }
+  tr.sel:hover td { background: #193049; }
+  td.num { color: var(--muted); font-variant-numeric: tabular-nums; width: 30px; }
+  td input[type="number"] { width: 76px; padding: 5px 6px; }
+  td input[type="number"].w7 { width: 88px; }
+  td select { width: 168px; padding: 5px 6px; }
+  td.est { color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .iconbtn {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 14px; line-height: 1;
+  }
+  .iconbtn:hover { background: #222c3b; color: var(--text); border-color: var(--line); }
+  pre {
+    margin: 0; background: #0b1017; border: 1px solid var(--line); border-radius: 9px;
+    padding: 12px 14px; overflow: auto; font: 12.5px/1.6 "Cascadia Mono", Consolas, monospace;
+    color: #cfe3ff; max-height: 340px; white-space: pre;
+  }
+  .code-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .3px; }
+  .badge.in { background: #16324a; color: #9fd0ff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 16px; color: var(--muted); font-size: 12px; }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  .legend i.dash { border-top-style: dashed; }
+  .legend i.dot { border-top-style: dotted; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #1f4d3a; color: #c9ffe6; border: 1px solid #2f7a58;
+    padding: 9px 16px; border-radius: 10px; font-weight: 600; opacity: 0;
+    pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>FTC Odometry Path Planner <span>field 144 &times; 144 in &middot; +x forward &middot; +y left</span></h1>
+    <div class="btns">
+      <button class="btn" id="undoBtn" title="Ctrl+Z">Undo</button>
+      <button class="btn" id="clearBtn">Clear path</button>
+      <button class="btn" id="exportBtn">Export JSON</button>
+      <label class="btn" style="margin:0;">Import JSON<input type="file" id="importFile" accept=".json,application/json" style="display:none;" /></label>
+    </div>
+  </header>
+
+  <div class="row">
+    <div class="card field-card">
+      <canvas id="field"></canvas>
+      <div class="hint">
+        <b>Click</b> empty field to add a checkpoint &middot; <b>drag</b> a marker to move it &middot;
+        <b>drag the arrow tip</b> to set heading &middot; <b>Del</b> removes the selected checkpoint
+      </div>
+      <div class="legend" style="margin-top:10px; justify-content:center;">
+        <span><i style="border-color:#4ea1ff"></i>Direct</span>
+        <span><i class="dash" style="border-color:#b98cff"></i>Turn first / turn last</span>
+        <span><i class="dot" style="border-color:#ffb454"></i>Rotate in place</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h2>Start pose</h2>
+        <div class="grid3">
+          <label class="f"><span>X (in)</span><input id="sx" type="number" step="0.5" /></label>
+          <label class="f"><span>Y (in)</span><input id="sy" type="number" step="0.5" /></label>
+          <label class="f"><span>Heading (&deg;)</span><input id="sh" type="number" step="1" /></label>
+        </div>
+        <div class="note">Where the robot is placed when START is pressed. 0&deg; = +x.</div>
+      </div>
+
+      <div class="card">
+        <h2>Path</h2>
+        <label class="f"><span>Name</span><input id="pathName" type="text" /></label>
+        <div class="grid2">
+          <label class="f"><span>Planning speed (in/s)</span><input id="speed" type="number" step="1" min="1" /></label>
+          <label class="f"><span>Turn rate (&deg;/s)</span><input id="turnRate" type="number" step="10" min="10" /></label>
+        </div>
+        <div class="grid2">
+          <label class="f"><span>Grid snap</span>
+            <select id="snap">
+              <option value="0">Off</option>
+              <option value="1">1 in</option>
+              <option value="6">6 in</option>
+              <option value="12">12 in</option>
+            </select>
+          </label>
+          <div style="display:flex; align-items:flex-end; padding-bottom:10px;">
+            <button class="btn primary" id="addBtn" style="width:100%;">+ Add checkpoint</button>
+          </div>
+        </div>
+        <div class="note">Speed and turn rate only drive the time estimate; the robot still uses the PID tuning in AutoConfig.</div>
+      </div>
+
+      <div class="card">
+        <h2>Timing</h2>
+        <div class="stat"><span class="k">Checkpoints</span><span class="v" id="tCount">0</span></div>
+        <div class="stat"><span class="k">Path length</span><span class="v" id="tLength">0 in</span></div>
+        <div class="stat"><span class="k">Estimated move time</span><span class="v" id="tEstimate">0.00 s</span></div>
+        <div class="stat"><span class="k">Waits</span><span class="v" id="tWait">0.00 s</span></div>
+        <div class="stat"><span class="k">Estimated total</span><span class="v" id="tTotal">0.00 s</span></div>
+        <div class="stat"><span class="k">Timeout budget</span><span class="v" id="tTimeout">0.00 s</span></div>
+        <div class="note">The robot reports each segment's real time on the Driver Station after the run.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Checkpoints</h2>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>X (in)</th><th>Y (in)</th><th>Heading (&deg;)</th>
+            <th>Motion</th><th>Est (s)</th><th>Timeout (ms)</th><th>Wait (ms)</th><th>Power</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="note" id="emptyNote">No checkpoints yet. Click the field to add the first one, or press &ldquo;+ Add checkpoint&rdquo;.</div>
+  </div>
+
+  <div class="card">
+    <div class="code-head">
+      <h2 style="margin:0;">Generated Java</h2>
+      <div class="btns">
+        <span class="badge in">paste into PathAuto.java</span>
+        <button class="btn primary" id="copyJava">Copy Java</button>
+      </div>
+    </div>
+    <pre id="javaOut"></pre>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const FIELD = 144;               // inches, square field
+  const MODES = ["DIRECT", "TURN_FIRST", "TURN_LAST", "ROTATE_ONLY"];
+  const MODE_LABEL = {
+    DIRECT: "Direct (drive + turn)",
+    TURN_FIRST: "Turn first, then drive",
+    TURN_LAST: "Drive, then turn",
+    ROTATE_ONLY: "Rotate in place"
+  };
+
+  const DEFAULT_SEG = { mode: "DIRECT", timeout: 8000, wait: 0, power: 0.8 };
+
+  const state = {
+    name: "Example path",
+    start: { x: 12, y: 12, h: 90 },
+    points: [
+      { x: 12, y: 96, h: 90, mode: "DIRECT", timeout: 8000, wait: 0, power: 0.8 },
+      { x: 36, y: 96, h: 90, mode: "TURN_FIRST", timeout: 8000, wait: 300, power: 0.8 },
+      { x: 36, y: 60, h: 90, mode: "TURN_LAST", timeout: 8000, wait: 0, power: 0.8 },
+      { x: 36, y: 60, h: 180, mode: "ROTATE_ONLY", timeout: 4000, wait: 0, power: 0.7 },
+      { x: 84, y: 36, h: 180, mode: "DIRECT", timeout: 10000, wait: 0, power: 0.85 }
+    ],
+    selected: -1,
+    snap: 6,
+    speed: 24,
+    turnRate: 180,
+    drag: null,
+    pxPerIn: 4,
+    pad: 34,
+    size: 600
+  };
+
+  // ---------------------------------------------------------------- helpers
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const toRad = d => d * Math.PI / 180;
+  const toDeg = r => r * 180 / Math.PI;
+  const wrap180 = d => { d = ((d + 180) % 360 + 360) % 360 - 180; return d; };
+  const snapVal = v => state.snap > 0 ? Math.round(v / state.snap) * state.snap : v;
+  const f2 = v => (Math.round(v * 100) / 100).toFixed(2);
+
+  const canvas = document.getElementById("field");
+  const ctx = canvas.getContext("2d");
+
+  function fieldToScreen(x, y) {
+    return {
+      x: state.pad + (FIELD - y) * state.pxPerIn,
+      y: state.pad + (FIELD - x) * state.pxPerIn
+    };
+  }
+  function screenToField(sx, sy) {
+    return {
+      x: FIELD - (sy - state.pad) / state.pxPerIn,
+      y: FIELD - (sx - state.pad) / state.pxPerIn
+    };
+  }
+  function headingVector(hDeg) {
+    const h = toRad(hDeg);
+    return { x: -Math.sin(h), y: -Math.cos(h) };
+  }
+  function screenAngle(hDeg) {
+    const h = toRad(hDeg);
+    return Math.atan2(-Math.cos(h), -Math.sin(h));
+  }
+
+  // ---------------------------------------------------------------- model
+  function lastNode() {
+    return state.points.length ? state.points[state.points.length - 1] : state.start;
+  }
+  function nodes() {
+    return [{ ...state.start, kind: "start", index: -1 },
+            ...state.points.map((p, i) => ({ ...p, kind: "point", index: i }))];
+  }
+  function nodeAt(kind, index) {
+    return kind === "start" ? state.start : state.points[index];
+  }
+
+  // ---------------------------------------------------------------- undo
+  const undoStack = [];
+  function pushUndo() {
+    undoStack.push(JSON.stringify({ start: state.start, points: state.points }));
+    if (undoStack.length > 80) undoStack.shift();
+  }
+  function undo() {
+    const raw = undoStack.pop();
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    state.start = data.start;
+    state.points = data.points;
+    state.selected = clamp(state.selected, -1, state.points.length - 1);
+    syncStartInputs();
+    renderTable();
+    refreshAll();
+  }
+
+  // ---------------------------------------------------------------- drawing
+  function resize() {
+    const host = canvas.parentElement;
+    const avail = Math.max(320, host.clientWidth - 32);
+    const size = Math.min(avail, 780);
+    const dpr = window.devicePixelRatio || 1;
+
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    canvas.style.width = size + "px";
+    canvas.style.height = size + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    state.size = size;
+    state.pad = Math.max(26, Math.min(40, size * 0.055));
+    state.pxPerIn = (size - state.pad * 2) / FIELD;
+    draw();
+  }
+
+  function draw() {
+    const s = state.pxPerIn, p = state.pad, size = state.size;
+
+    ctx.clearRect(0, 0, size, size);
+
+    // field
+    ctx.fillStyle = "#121a24";
+    ctx.fillRect(p, p, FIELD * s, FIELD * s);
+
+    // grid
+    for (let v = 0; v <= FIELD; v += 12) {
+      const strong = v % 24 === 0;
+      const mid = v === FIELD / 2;
+      ctx.strokeStyle = mid ? "#33506e" : (strong ? "#25313f" : "#1c2530");
+      ctx.lineWidth = mid ? 1.6 : 1;
+
+      let a = fieldToScreen(v, 0), b = fieldToScreen(v, FIELD);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+
+      a = fieldToScreen(0, v); b = fieldToScreen(FIELD, v);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+
+    // border
+    ctx.strokeStyle = "#3a4a61";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p, p, FIELD * s, FIELD * s);
+
+    drawAxisHints();
+    drawGridLabels();
+
+    const ns = nodes();
+    for (let i = 1; i < ns.length; i++) {
+      drawSegment(ns[i - 1], ns[i]);
+    }
+    for (const n of ns) {
+      drawNode(n);
+    }
+  }
+
+  function drawAxisHints() {
+    const s = state.pxPerIn;
+
+    ctx.save();
+    ctx.strokeStyle = "#4d6b8a";
+    ctx.fillStyle = "#6f8cab";
+    ctx.lineWidth = 1.6;
+
+    // +x forward (up the screen)
+    let a = fieldToScreen(24, 10), b = fieldToScreen(44, 10);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    arrowHead(a, b, 7);
+    ctx.font = "600 11px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("+x", b.x + 6, b.y + 4);
+
+    // +y left (left on screen)
+    a = fieldToScreen(10, 24); b = fieldToScreen(10, 44);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    arrowHead(a, b, 7);
+    ctx.textAlign = "right";
+    ctx.fillText("+y", b.x - 6, b.y + 4);
+
+    ctx.restore();
+  }
+
+  function drawGridLabels() {
+    ctx.save();
+    ctx.fillStyle = "#5c718c";
+    ctx.font = "10px Consolas, monospace";
+
+    ctx.textAlign = "center";
+    for (let v = 24; v < FIELD; v += 24) {
+      const q = fieldToScreen(v, 3);
+      ctx.fillText(String(v), q.x, q.y);
+    }
+    const zero = fieldToScreen(0, 0);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#7e93ad";
+    ctx.fillText("0,0", zero.x - 4, zero.y - 6);
+
+    ctx.save();
+    ctx.translate(zero.x - 30, zero.y - 30);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = "#4d6b8a";
+    ctx.font = "600 10px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("DRIVER STATION", 0, 0);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function arrowHead(from, to, size) {
+    const ang = Math.atan2(to.y - from.y, to.x - from.x);
+    ctx.beginPath();
+    ctx.moveTo(to.x, to.y);
+    ctx.lineTo(to.x - size * Math.cos(ang - 0.4), to.y - size * Math.sin(ang - 0.4));
+    ctx.lineTo(to.x - size * Math.cos(ang + 0.4), to.y - size * Math.sin(ang + 0.4));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function modeColor(mode) {
+    if (mode === "DIRECT") return "#4ea1ff";
+    if (mode === "ROTATE_ONLY") return "#ffb454";
+    return "#b98cff";
+  }
+
+  function drawSegment(a, b) {
+    const A = fieldToScreen(a.x, a.y);
+    const B = fieldToScreen(b.x, b.y);
+
+    if (b.mode === "ROTATE_ONLY") {
+      drawRotationArc(a, a.h, b.h, "#ffb454", 22);
+      return;
+    }
+
+    ctx.save();
+    ctx.strokeStyle = modeColor(b.mode);
+    ctx.lineWidth = 2.4;
+    if (b.mode === "TURN_FIRST") ctx.setLineDash([9, 5]);
+    else if (b.mode === "TURN_LAST") ctx.setLineDash([3, 6]);
+    else ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+    ctx.stroke();
+
+    // direction of travel
+    ctx.fillStyle = modeColor(b.mode);
+    const mid = { x: A.x + (B.x - A.x) * 0.62, y: A.y + (B.y - A.y) * 0.62 };
+    const prev = { x: A.x + (B.x - A.x) * 0.55, y: A.y + (B.y - A.y) * 0.55 };
+    arrowHead(prev, mid, 8);
+    ctx.restore();
+
+    const faceDeg = toDeg(Math.atan2(b.y - a.y, b.x - a.x));
+    if (b.mode === "TURN_FIRST") {
+      drawRotationArc(a, a.h, faceDeg, "#7aa2c8", 17);
+      drawRotationArc(b, faceDeg, b.h, "#7aa2c8", 17);
+    } else if (b.mode === "TURN_LAST") {
+      drawRotationArc(b, a.h, b.h, "#7aa2c8", 17);
+    }
+  }
+
+  function drawRotationArc(node, h0, h1, color, radius) {
+    const dh = wrap180(h1 - h0);
+    if (Math.abs(dh) < 0.75) return;
+
+    const c = fieldToScreen(node.x, node.y);
+    const a0 = screenAngle(h0);
+    const a1 = screenAngle(h1);
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    // field CCW (dh > 0) is anticlockwise in canvas coordinates
+    ctx.arc(c.x, c.y, radius, a0, a1, dh > 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawNode(n) {
+    const P = fieldToScreen(n.x, n.y);
+    const isStart = n.kind === "start";
+    const selected = (isStart && state.selected === -1) || (!isStart && state.selected === n.index);
+    const body = isStart ? "#3ddc97" : "#4ea1ff";
+
+    if (n.mode === "ROTATE_ONLY" && !isStart) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,180,84,.45)";
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.arc(P.x, P.y, 15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (selected) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,.85)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(P.x, P.y, 15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(P.x, P.y, isStart ? 10 : 9, 0, Math.PI * 2);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#0b0f15";
+    ctx.stroke();
+
+    ctx.fillStyle = "#06121f";
+    ctx.font = isStart ? "700 10px Segoe UI, sans-serif" : "700 11px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isStart ? "S" : String(n.index + 1), P.x, P.y + 0.5);
+
+    // heading
+    const d = headingVector(n.h);
+    const len = 30;
+    const hx = P.x + d.x * len;
+    const hy = P.y + d.y * len;
+
+    ctx.save();
+    ctx.strokeStyle = "#ffb454";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(P.x + d.x * 11, P.y + d.y * 11);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffb454";
+    ctx.beginPath();
+    ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textBaseline = "alphabetic";
+  }
+
+  // ---------------------------------------------------------------- hit test
+  function mousePos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function hitTest(mx, my) {
+    const ns = nodes();
+    // heading handles first, topmost last
+    for (let i = ns.length - 1; i >= 0; i--) {
+      const n = ns[i];
+      const P = fieldToScreen(n.x, n.y);
+      const d = headingVector(n.h);
+      const hx = P.x + d.x * 30;
+      const hy = P.y + d.y * 30;
+      if (Math.hypot(mx - hx, my - hy) <= 11) {
+        return { kind: n.kind, index: n.index, part: "heading" };
+      }
+    }
+    for (let i = ns.length - 1; i >= 0; i--) {
+      const n = ns[i];
+      const P = fieldToScreen(n.x, n.y);
+      if (Math.hypot(mx - P.x, my - P.y) <= 14) {
+        return { kind: n.kind, index: n.index, part: "body" };
+      }
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- interaction
+  canvas.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const m = mousePos(e);
+    const hit = hitTest(m.x, m.y);
+
+    if (hit) {
+      pushUndo();
+      state.selected = hit.index;
+      state.drag = { kind: hit.part, nodeKind: hit.kind, index: hit.index };
+    } else {
+      const f = screenToField(m.x, m.y);
+      if (f.x < 0 || f.x > FIELD || f.y < 0 || f.y > FIELD) return;
+
+      pushUndo();
+      const prev = lastNode();
+      state.points.push({
+        x: clamp(snapVal(f.x), 0, FIELD),
+        y: clamp(snapVal(f.y), 0, FIELD),
+        h: prev.h,
+        ...DEFAULT_SEG
+      });
+      state.selected = state.points.length - 1;
+      state.drag = { kind: "body", nodeKind: "point", index: state.selected };
+    }
+
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+    renderTable();
+    refreshAll();
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (!state.drag) return;
+    const m = mousePos(e);
+    const f = screenToField(m.x, m.y);
+    const n = nodeAt(state.drag.nodeKind, state.drag.index);
+    if (!n) return;
+
+    if (state.drag.kind === "body") {
+      n.x = clamp(snapVal(f.x), 0, FIELD);
+      n.y = clamp(snapVal(f.y), 0, FIELD);
+    } else {
+      const P = fieldToScreen(n.x, n.y);
+      const dx = m.x - P.x, dy = m.y - P.y;
+      if (Math.hypot(dx, dy) > 4) {
+        n.h = Math.round(wrap180(toDeg(Math.atan2(-dx, -dy))) * 10) / 10;
+      }
+    }
+
+    syncRow(state.drag.nodeKind, state.drag.index);
+    draw();
+    refreshDerived();
+  });
+
+  function endDrag(e) {
+    if (!state.drag) return;
+    state.drag = null;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) { }
+    updateCode();
+    updateSummary();
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  document.addEventListener("keydown", e => {
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    const typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      undo();
+      return;
+    }
+    if (typing) return;
+
+    if ((e.key === "Delete" || e.key === "Backspace") && state.selected >= 0) {
+      e.preventDefault();
+      pushUndo();
+      state.points.splice(state.selected, 1);
+      state.selected = Math.min(state.selected, state.points.length - 1);
+      renderTable();
+      syncStartInputs();
+      refreshAll();
+    }
+    if (e.key === "Escape") {
+      state.selected = -1;
+      renderTable();
+      draw();
+    }
+  });
+
+  // ---------------------------------------------------------------- inputs
+  const els = {
+    sx: document.getElementById("sx"),
+    sy: document.getElementById("sy"),
+    sh: document.getElementById("sh"),
+    name: document.getElementById("pathName"),
+    speed: document.getElementById("speed"),
+    turnRate: document.getElementById("turnRate"),
+    snap: document.getElementById("snap"),
+    rows: document.getElementById("rows"),
+    empty: document.getElementById("emptyNote"),
+    java: document.getElementById("javaOut")
+  };
+
+  function syncStartInputs() {
+    els.sx.value = trimNum(state.start.x);
+    els.sy.value = trimNum(state.start.y);
+    els.sh.value = trimNum(state.start.h);
+    els.name.value = state.name;
+    els.speed.value = trimNum(state.speed);
+    els.turnRate.value = trimNum(state.turnRate);
+    els.snap.value = String(state.snap);
+  }
+
+  function trimNum(v) {
+    return String(Math.round(v * 1000) / 1000);
+  }
+
+  function bindNumber(input, onValue) {
+    input.addEventListener("input", () => {
+      const v = parseFloat(input.value);
+      if (!Number.isFinite(v)) return;
+      onValue(v);
+      draw();
+      refreshDerived();
+    });
+  }
+
+  bindNumber(els.sx, v => state.start.x = clamp(v, 0, FIELD));
+  bindNumber(els.sy, v => state.start.y = clamp(v, 0, FIELD));
+  bindNumber(els.sh, v => state.start.h = wrap180(v));
+  bindNumber(els.speed, v => state.speed = clamp(v, 1, 200));
+  bindNumber(els.turnRate, v => state.turnRate = clamp(v, 10, 1440));
+
+  els.name.addEventListener("input", () => {
+    state.name = els.name.value;
+    updateCode();
+  });
+
+  els.snap.addEventListener("change", () => {
+    state.snap = parseFloat(els.snap.value);
+  });
+
+  // ---------------------------------------------------------------- table
+  function renderTable() {
+    els.rows.innerHTML = "";
+    els.empty.style.display = state.points.length ? "none" : "block";
+
+    state.points.forEach((p, i) => {
+      const tr = document.createElement("tr");
+      if (i === state.selected) tr.className = "sel";
+
+      tr.innerHTML =
+        `<td class="num">${i + 1}</td>` +
+        `<td><input type="number" step="1" data-i="${i}" data-k="x" value="${trimNum(p.x)}"></td>` +
+        `<td><input type="number" step="1" data-i="${i}" data-k="y" value="${trimNum(p.y)}"></td>` +
+        `<td><input type="number" step="1" data-i="${i}" data-k="h" value="${trimNum(p.h)}"></td>` +
+        `<td><select data-i="${i}" data-k="mode">` +
+          MODES.map(m => `<option value="${m}"${m === p.mode ? " selected" : ""}>${MODE_LABEL[m]}</option>`).join("") +
+        `</select></td>` +
+        `<td class="est" data-est="${i}">0.00</td>` +
+        `<td><input type="number" step="500" class="w7" data-i="${i}" data-k="timeout" value="${p.timeout}"></td>` +
+        `<td><input type="number" step="100" class="w7" data-i="${i}" data-k="wait" value="${p.wait}"></td>` +
+        `<td><input type="number" step="0.05" min="0.1" max="1" data-i="${i}" data-k="power" value="${trimNum(p.power)}"></td>` +
+        `<td style="white-space:nowrap;">` +
+          `<button class="iconbtn" data-act="up" data-i="${i}" title="Move up">&#8593;</button>` +
+          `<button class="iconbtn" data-act="down" data-i="${i}" title="Move down">&#8595;</button>` +
+          `<button class="iconbtn" data-act="dup" data-i="${i}" title="Duplicate">&#43;</button>` +
+          `<button class="iconbtn" data-act="del" data-i="${i}" title="Delete">&#10005;</button>` +
+        `</td>`;
+
+      els.rows.appendChild(tr);
+    });
+
+    refreshEstimates();
+  }
+
+  els.rows.addEventListener("input", e => {
+    const t = e.target;
+    const i = Number(t.dataset.i);
+    const k = t.dataset.k;
+    if (!Number.isFinite(i) || !k) return;
+    const p = state.points[i];
+    if (!p) return;
+
+    if (k === "mode") {
+      p.mode = t.value;
+    } else {
+      const v = parseFloat(t.value);
+      if (!Number.isFinite(v)) return;
+      if (k === "x" || k === "y") p[k] = clamp(v, 0, FIELD);
+      else if (k === "h") p.h = wrap180(v);
+      else if (k === "timeout") p.timeout = clamp(Math.round(v), 100, 120000);
+      else if (k === "wait") p.wait = clamp(Math.round(v), 0, 60000);
+      else if (k === "power") p.power = clamp(v, 0.1, 1.0);
+    }
+
+    draw();
+    refreshDerived();
+
+    if (k === "x" || k === "y") {
+      // keep canvas marker and its heading handle in sync (already drawn)
+    }
+  });
+
+  els.rows.addEventListener("change", e => {
+    if (e.target.dataset.k === "mode") {
+      draw();
+      updateCode();
+      updateSummary();
+    }
+  });
+
+  els.rows.addEventListener("focusin", e => {
+    const i = Number(e.target.dataset.i);
+    if (Number.isFinite(i) && i !== state.selected) {
+      state.selected = i;
+      markSelectedRow();
+      draw();
+    }
+  });
+
+  els.rows.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const i = Number(btn.dataset.i);
+    const act = btn.dataset.act;
+
+    pushUndo();
+    if (act === "del") {
+      state.points.splice(i, 1);
+      state.selected = Math.min(i, state.points.length - 1);
+    } else if (act === "up" && i > 0) {
+      const tmp = state.points[i - 1];
+      state.points[i - 1] = state.points[i];
+      state.points[i] = tmp;
+      state.selected = i - 1;
+    } else if (act === "down" && i < state.points.length - 1) {
+      const tmp = state.points[i + 1];
+      state.points[i + 1] = state.points[i];
+      state.points[i] = tmp;
+      state.selected = i + 1;
+    } else if (act === "dup") {
+      const copy = { ...state.points[i], x: clamp(state.points[i].x + 12, 0, FIELD) };
+      state.points.splice(i + 1, 0, copy);
+      state.selected = i + 1;
+    } else {
+      return;
+    }
+
+    renderTable();
+    refreshAll();
+  });
+
+  function markSelectedRow() {
+    [...els.rows.children].forEach((tr, i) => {
+      tr.className = i === state.selected ? "sel" : "";
+    });
+  }
+
+  function syncRow(kind, index) {
+    const n = nodeAt(kind, index);
+    if (!n) return;
+    if (kind === "start") {
+      els.sx.value = trimNum(n.x);
+      els.sy.value = trimNum(n.y);
+      els.sh.value = trimNum(n.h);
+      return;
+    }
+    const tr = els.rows.children[index];
+    if (!tr) return;
+    const ix = tr.querySelector('input[data-k="x"]');
+    const iy = tr.querySelector('input[data-k="y"]');
+    const ih = tr.querySelector('input[data-k="h"]');
+    if (ix) ix.value = trimNum(n.x);
+    if (iy) iy.value = trimNum(n.y);
+    if (ih) ih.value = trimNum(n.h);
+  }
+
+  // ---------------------------------------------------------------- estimates
+  function segDistance(a, b) {
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  }
+
+  function segEstimate(a, b) {
+    const dist = segDistance(a, b);
+    const dh = Math.abs(wrap180(b.h - a.h));
+    const speed = Math.max(1, state.speed);
+    const rate = Math.max(10, state.turnRate);
+
+    switch (b.mode) {
+      case "TURN_FIRST": {
+        if (dist <= 0.25) return dh / rate;
+        const face = toDeg(Math.atan2(b.y - a.y, b.x - a.x));
+        const pre = Math.abs(wrap180(face - a.h));
+        const post = Math.abs(wrap180(b.h - face));
+        return pre / rate + dist / speed + post / rate;
+      }
+      case "TURN_LAST":
+        return dist / speed + dh / rate;
+      case "ROTATE_ONLY":
+        return dh / rate;
+      case "DIRECT":
+      default:
+        return Math.max(dist / speed, dh / rate);
+    }
+  }
+
+  function refreshEstimates() {
+    const ns = nodes();
+    for (let i = 1; i < ns.length; i++) {
+      const cell = els.rows.querySelector(`[data-est="${i - 1}"]`);
+      if (!cell) continue;
+      const seconds = segEstimate(ns[i - 1], ns[i]) + ns[i].wait / 1000;
+      cell.textContent = seconds.toFixed(2);
+    }
+  }
+
+  function updateSummary() {
+    let length = 0;
+    let estimate = 0;
+    let waits = 0;
+    let timeout = 0;
+
+    const ns = nodes();
+    for (let i = 1; i < ns.length; i++) {
+      const a = ns[i - 1];
+      const b = ns[i];
+      length += b.mode === "ROTATE_ONLY" ? 0 : segDistance(a, b);
+      estimate += segEstimate(a, b);
+      waits += b.wait / 1000;
+      timeout += b.timeout / 1000;
+    }
+
+    document.getElementById("tCount").textContent = String(state.points.length);
+    document.getElementById("tLength").textContent = length.toFixed(1) + " in";
+    document.getElementById("tEstimate").textContent = estimate.toFixed(2) + " s";
+    document.getElementById("tWait").textContent = waits.toFixed(2) + " s";
+    document.getElementById("tTotal").textContent = (estimate + waits).toFixed(2) + " s";
+    document.getElementById("tTimeout").textContent = timeout.toFixed(2) + " s";
+  }
+
+  // ---------------------------------------------------------------- codegen
+  function buildJava() {
+    const lines = [];
+    lines.push(`private static final AutoPath PATH = AutoPath.builder(${JSON.stringify(state.name || "Path")})`);
+    lines.push(`        .start(${f2(state.start.x)}, ${f2(state.start.y)}, ${f2(state.start.h)})`);
+
+    for (const p of state.points) {
+      lines.push(
+        `        .add(${f2(p.x)}, ${f2(p.y)}, ${f2(p.h)}, PathPoint.Mode.${p.mode}, ` +
+        `${Math.round(p.timeout)}L, ${Math.round(p.wait)}L, ${p.power.toFixed(2)})`
+      );
+    }
+
+    lines.push(`        .build();`);
+    return lines.join("\n");
+  }
+
+  function updateCode() {
+    els.java.textContent = state.points.length
+      ? buildJava()
+      : "// Add at least one checkpoint.";
+  }
+
+  function refreshAll() {
+    draw();
+    refreshEstimates();
+    updateSummary();
+    updateCode();
+  }
+
+  function refreshDerived() {
+    refreshEstimates();
+    updateSummary();
+    updateCode();
+  }
+
+  // ---------------------------------------------------------------- toolbar
+  document.getElementById("addBtn").addEventListener("click", () => {
+    pushUndo();
+    const prev = lastNode();
+    state.points.push({
+      x: clamp(snapVal(prev.x + 12), 0, FIELD),
+      y: clamp(prev.y, 0, FIELD),
+      h: prev.h,
+      ...DEFAULT_SEG
+    });
+    state.selected = state.points.length - 1;
+    renderTable();
+    refreshAll();
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    if (!state.points.length) return;
+    if (!confirm("Remove every checkpoint?")) return;
+    pushUndo();
+    state.points = [];
+    state.selected = -1;
+    renderTable();
+    refreshAll();
+  });
+
+  document.getElementById("undoBtn").addEventListener("click", undo);
+
+  document.getElementById("exportBtn").addEventListener("click", () => {
+    const data = {
+      version: 1,
+      name: state.name,
+      start: state.start,
+      points: state.points,
+      planning: { speed: state.speed, turnRate: state.turnRate, snap: state.snap }
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (state.name || "path").replace(/[^\w\-]+/g, "_") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast("Exported JSON");
+  });
+
+  document.getElementById("importFile").addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const d = JSON.parse(String(reader.result));
+        if (!d.start || !Array.isArray(d.points)) throw new Error("bad file");
+        pushUndo();
+        state.name = d.name || "Imported path";
+        state.start = {
+          x: clamp(Number(d.start.x) || 0, 0, FIELD),
+          y: clamp(Number(d.start.y) || 0, 0, FIELD),
+          h: wrap180(Number(d.start.h) || 0)
+        };
+        state.points = d.points.map(p => ({
+          x: clamp(Number(p.x) || 0, 0, FIELD),
+          y: clamp(Number(p.y) || 0, 0, FIELD),
+          h: wrap180(Number(p.h) || 0),
+          mode: MODES.includes(p.mode) ? p.mode : "DIRECT",
+          timeout: clamp(Math.round(Number(p.timeout) || 8000), 100, 120000),
+          wait: clamp(Math.round(Number(p.wait) || 0), 0, 60000),
+          power: clamp(Number(p.power) || 0.8, 0.1, 1)
+        }));
+        if (d.planning) {
+          state.speed = clamp(Number(d.planning.speed) || 24, 1, 200);
+          state.turnRate = clamp(Number(d.planning.turnRate) || 180, 10, 1440);
+          state.snap = [0, 1, 6, 12].includes(Number(d.planning.snap)) ? Number(d.planning.snap) : 6;
+        }
+        state.selected = state.points.length ? 0 : -1;
+        syncStartInputs();
+        renderTable();
+        refreshAll();
+        toast("Imported " + state.points.length + " checkpoints");
+      } catch (err) {
+        alert("Could not read that file:\n" + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  document.getElementById("copyJava").addEventListener("click", async () => {
+    const text = state.points.length ? buildJava() : "";
+    if (!text) {
+      toast("Nothing to copy yet");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Java copied");
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("Java copied"); }
+      catch (e) { toast("Copy failed - select the code manually"); }
+      ta.remove();
+    }
+  });
+
+  let toastTimer = 0;
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
+  }
+
+  // ---------------------------------------------------------------- boot
+  window.addEventListener("resize", resize);
+
+  syncStartInputs();
+  renderTable();
+  resize();
+  refreshAll();
+})();
+</script>
+</body>
+</html>
